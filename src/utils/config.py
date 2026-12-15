@@ -17,10 +17,15 @@ APP_DATA_DIR_NAME = ".local_dns_sinkhole"
 
 
 def get_app_data_dir() -> Path:
-    """Return ~/.local_dns_sinkhole/ and ensure it exists."""
-    data_dir = Path.home() / APP_DATA_DIR_NAME
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return data_dir
+    """Return ~/.local_dns_sinkhole/ (falling back to temp dir if home is read-only)."""
+    primary = Path.home() / APP_DATA_DIR_NAME
+    try:
+        primary.mkdir(parents=True, exist_ok=True)
+        return primary
+    except OSError:
+        fallback = Path(tempfile.gettempdir()) / APP_DATA_DIR_NAME
+        fallback.mkdir(parents=True, exist_ok=True)
+        return fallback
 
 
 def get_rules_file_path(data_dir: Path | None = None) -> Path:
