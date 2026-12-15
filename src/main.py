@@ -28,8 +28,12 @@ def main() -> None:
     enable_windows_high_dpi()
     config = AppConfig.load()
     root = tk.Tk()
-    LocalDnsSinkholeApp(root, config=config)
-    root.mainloop()
+    app = LocalDnsSinkholeApp(root, config=config)
+    try:
+        root.mainloop()
+    finally:
+        if app.server.is_running:
+            app.server.stop()
 
 
 if __name__ == "__main__":
