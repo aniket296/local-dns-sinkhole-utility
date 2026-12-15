@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import tkinter as tk
 from typing import Generator
 
 import pytest
@@ -10,6 +11,20 @@ from src.core.blocklist_engine import BlocklistEngine
 from src.core.dns_server import LocalDnsSinkholeServer
 from src.core.ttl_cache import DnsTtlCache
 from src.models.dns_models import LocalRecord, QueryLogEntry
+
+
+@pytest.fixture(scope="session")
+def session_tk_root() -> Generator[tk.Tk, None, None]:
+    """Single hidden Tcl/Tk interpreter for the test session; individual tests use Toplevels."""
+    root = tk.Tk()
+    root.withdraw()
+    try:
+        yield root
+    finally:
+        try:
+            root.destroy()
+        except tk.TclError:
+            pass
 
 
 @pytest.fixture()

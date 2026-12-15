@@ -24,15 +24,15 @@ from src.models.dns_models import (
 
 
 @pytest.fixture()
-def tk_root() -> Generator[tk.Tk, None, None]:
-    root = tk.Tk()
-    root.withdraw()
-    apply_studio_theme(root)
+def tk_root(session_tk_root: tk.Tk) -> Generator[tk.Toplevel, None, None]:
+    win = tk.Toplevel(session_tk_root)
+    win.withdraw()
+    apply_studio_theme(win)
     try:
-        yield root
+        yield win
     finally:
         try:
-            root.destroy()
+            win.destroy()
         except tk.TclError:
             pass
 

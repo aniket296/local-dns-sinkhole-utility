@@ -9,6 +9,7 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox
+from typing import Callable
 
 from src.core.blocklist_engine import BlocklistEngine
 from src.core.dns_codec import QTYPE_BY_NAME
@@ -65,6 +66,7 @@ class LocalDnsSinkholeApp:
 
         self._status_queue: queue.Queue[str] = queue.Queue()
         self._query_queue: queue.Queue[QueryLogEntry] = queue.Queue()
+        self._ui_task_queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._logger = setup_logger(level=self.config.log_level, status_queue=self._status_queue)
 
         # Core engines
@@ -220,6 +222,16 @@ class LocalDnsSinkholeApp:
             self._refresh_kpi_strip()
             self.charts.update_top_blocked(self.server.get_stats().top_blocked)
 
+        for _ in range(50):
+            try:
+                task = self._ui_task_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                task()
+            except tk.TclError:
+                pass
+
         latest_status: str | None = None
         for _ in range(20):
             try:
@@ -352,12 +364,8 @@ class LocalDnsSinkholeApp:
             results = run_demo_traffic_burst(host=host, port=port, count=24, delay_sec=0.02)
             ok_count = sum(1 for r in results if r.get("success"))
             if not self._closing:
-                self.root.after(
-                    0,
-                    lambda: self.status_var.set(
-                        f"Traffic burst complete: {ok_count}/{len(results)} UDP queries resolved on {host}:{port}."
-                    ),
-                )
+                msg = f"Traffic burst complete: {ok_count}/{len(results)} UDP queries resolved on {host}:{port}."
+                self._ui_task_queue.put_nowait(lambda m=msg: self.status_var.set(m))
 
         threading.Thread(target=_worker, name="dns-sim-burst", daemon=True).start()
 
@@ -500,7 +508,9 @@ class LocalDnsSinkholeApp:
                 f"Answer:  {res['answer_summary']}"
             )
             if not self._closing:
-                self.root.after(0, lambda: self.tabs.set_query_test_result(formatted))
+                self._ui_task_queue.put_nowait(
+                    lambda txt=formatted: self.tabs.set_query_test_result(txt)
+                )
 
         threading.Thread(target=_worker, name="dns-query-tester", daemon=True).start()
 

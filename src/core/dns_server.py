@@ -179,6 +179,13 @@ class LocalDnsSinkholeServer:
         """Stop receiver loop, close UDP socket, and shut down worker pool cleanly."""
         with self._lifecycle_lock:
             self._stop_event.set()
+
+            # Let receiver thread exit cleanly via its 0.3s timeout before closing socket
+            thread = self._recv_thread
+            self._recv_thread = None
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=1.0)
+
             sock = self._sock
             self._sock = None
             if sock is not None:
@@ -187,15 +194,10 @@ class LocalDnsSinkholeServer:
                 except OSError:
                     pass
 
-            thread = self._recv_thread
-            self._recv_thread = None
-            if thread is not None and thread.is_alive():
-                thread.join(timeout=1.5)
-
             executor = self._executor
             self._executor = None
             if executor is not None:
-                executor.shutdown(wait=False, cancel_futures=True)
+                executor.shutdown(wait=True, cancel_futures=True)
 
             self.bound_port = 0
             self._logger.info("DNS server stopped.")
